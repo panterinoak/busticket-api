@@ -26,7 +26,7 @@ jobs:
           npm test
           node scripts/setup.cjs
           docker compose up -d --build
-          curl -fsS --retry 75 --retry-connrefused --retry-delay 2 http://localhost:3000/api/salud
+          curl -fsS --retry 75 --retry-all-errors --retry-connrefused --retry-delay 2 http://localhost:3000/api/salud
           curl -fsS --retry 80 --retry-connrefused --retry-all-errors --retry-delay 2 http://localhost:8090/realms/busticket/.well-known/openid-configuration > /dev/null
           node --env-file=.env --test tests/integration.test.cjs
       - name: Diagnóstico del entorno de pruebas
