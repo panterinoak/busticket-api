@@ -14,6 +14,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: ${{ github.repository_owner }}/busticket-db
+          ref: 2b29b59b72a0e07b502315d9f74c2f96339aaf7f
           path: busticket-db
       - uses: actions/setup-node@v4
         with: {node-version: 22}
@@ -28,6 +29,10 @@ jobs:
           curl -fsS --retry 75 --retry-connrefused --retry-delay 2 http://localhost:3000/api/salud
           curl -fsS --retry 80 --retry-connrefused --retry-all-errors --retry-delay 2 http://localhost:8090/realms/busticket/.well-known/openid-configuration > /dev/null
           node --env-file=.env --test tests/integration.test.cjs
+      - name: Diagnóstico del entorno de pruebas
+        if: failure()
+        working-directory: busticket-api
+        run: docker compose logs --tail 60 migrar api
       - name: Cerrar entorno de prueba
         if: always()
         working-directory: busticket-api
