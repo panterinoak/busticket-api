@@ -1,0 +1,78 @@
+name: Pruebas y despliegue de BusTicket
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: busticket-api}
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/busticket-db
+          ref: 2b29b59b72a0e07b502315d9f74c2f96339aaf7f
+          path: busticket-db
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Compilar y probar
+        working-directory: busticket-api
+        run: |
+          npm install --no-package-lock
+          npm run build
+          npm test
+          node scripts/setup.cjs
+          docker compose up -d --build
+          curl -fsS --retry 75 --retry-all-errors --retry-connrefused --retry-delay 2 http://localhost:3000/api/salud
+          curl -fsS --retry 80 --retry-connrefused --retry-all-errors --retry-delay 2 http://localhost:8090/realms/busticket/.well-known/openid-configuration > /dev/null
+          node --env-file=.env --test tests/integration.test.cjs
+      - name: Preparar los dos repositorios para entrega
+        run: |
+          mkdir -p entrega/busticket-api entrega/busticket-db
+          git -C busticket-api archive HEAD | tar -x -C entrega/busticket-api
+          git -C busticket-db archive HEAD | tar -x -C entrega/busticket-db
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BusTicket-Codigo-Fuente
+          path: entrega/
+          include-hidden-files: true
+          if-no-files-found: error
+      - name: Diagnóstico del entorno de pruebas
+        if: failure()
+        working-directory: busticket-api
+        run: docker compose logs --tail 60 migrar api
+      - name: Cerrar entorno de prueba
+        if: always()
+        working-directory: busticket-api
+        run: docker compose down
+  publicar:
+    needs: verificar
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions: {contents: read, packages: write}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publicar imagen versionada
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker build -t "$image:$GITHUB_SHA" -t "$image:main" .
+          docker push "$image:$GITHUB_SHA"
+          docker push "$image:main"
+  desplegar:
+    needs: publicar
+    if: vars.DESPLIEGUE_ACTIVO == 'si'
+    runs-on: ubuntu-latest
+    environment: demostracion
+    steps:
+      - name: Activar despliegue del entorno configurado
+        env:
+          DEPLOY_HOOK: ${{ secrets.DEPLOY_HOOK }}
+        run: curl --fail --silent --show-error --request POST "$DEPLOY_HOOK" --output /dev/null
