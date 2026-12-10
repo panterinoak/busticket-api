@@ -29,6 +29,17 @@ jobs:
           curl -fsS --retry 75 --retry-all-errors --retry-connrefused --retry-delay 2 http://localhost:3000/api/salud
           curl -fsS --retry 80 --retry-connrefused --retry-all-errors --retry-delay 2 http://localhost:8090/realms/busticket/.well-known/openid-configuration > /dev/null
           node --env-file=.env --test tests/integration.test.cjs
+      - name: Preparar los dos repositorios para entrega
+        run: |
+          mkdir -p entrega/busticket-api entrega/busticket-db
+          git -C busticket-api archive HEAD | tar -x -C entrega/busticket-api
+          git -C busticket-db archive HEAD | tar -x -C entrega/busticket-db
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BusTicket-Codigo-Fuente
+          path: entrega/
+          include-hidden-files: true
+          if-no-files-found: error
       - name: Diagnóstico del entorno de pruebas
         if: failure()
         working-directory: busticket-api
