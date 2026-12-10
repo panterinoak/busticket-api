@@ -1,0 +1,51 @@
+{
+  "realm": "busticket",
+  "enabled": true,
+  "sslRequired": "external",
+  "roles": {
+    "realm": [
+      {
+        "name": "taquilla"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "busticket-api",
+      "bearerOnly": true,
+      "enabled": true
+    },
+    {
+      "clientId": "taquilla-demo",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${DEMO_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "audiencia-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "busticket-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-taquilla-demo",
+      "enabled": true,
+      "serviceAccountClientId": "taquilla-demo",
+      "realmRoles": [
+        "taquilla"
+      ]
+    }
+  ]
+}
